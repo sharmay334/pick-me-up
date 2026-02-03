@@ -28,6 +28,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.java.KoinJavaComponent
 import org.litote.kmongo.index
+import kotlin.text.get
 
 class RideServiceImpl : RideService, KoinComponent {
     private var GOOGLE_MAPS_API_KEY: String? = null
@@ -122,6 +123,47 @@ class RideServiceImpl : RideService, KoinComponent {
         val records =  rides.filter { it.isRideRequestActive }
         return findNearbyRiders(Pair(rideRequest.source.lat.toDouble(),rideRequest.source.lng.toDouble()), Pair(rideRequest.destination.lat.toDouble(),rideRequest.destination.lng.toDouble()),riders = records,apiKey = GOOGLE_MAPS_API_KEY?:"")
     }
+
+    override suspend fun getRideDetail(rideId: String): List<Any> {
+        val collection = dbClient.getCollection(collectionName)
+        val doc = collection.find(Document("rideId", rideId)).firstOrNull()
+        return if (doc != null) {
+            listOf(
+                PublishRideRequestDto(
+                    _id = doc.getString("_id"),
+                    userId = doc.getString("userId"),
+                    rideId = doc.getLong("rideId"),
+                    source = SourceDetail(
+                        name = doc.get("source", Document::class.java).getString("name"),
+                        address = doc.get("source", Document::class.java).getString("address"),
+                        location = Location(
+                            lat = doc.get("source", Document::class.java).get("location", Document::class.java).getDouble("lat"),
+                            lng = doc.get("source", Document::class.java).get("location", Document::class.java).getDouble("lng")
+                        )
+                    ),
+                    destination = SourceDetail(
+                        name = doc.get("destination", Document::class.java).getString("name"),
+                        address = doc.get("destination", Document::class.java).getString("address"),
+                        location = Location(
+                            lat = doc.get("destination", Document::class.java).get("location", Document::class.java).getDouble("lat"),
+                            lng = doc.get("destination", Document::class.java).get("location", Document::class.java).getDouble("lng")
+                        )
+                    ),
+                    publishDate = doc.getString("publishDate"),
+                    publishTime = doc.getString("publishTime"),
+                    noOfPassengers = doc.getInteger("noOfPassengers"),
+                    createdAt = doc.getString("createdAt"),
+                    modifierAt = doc.getString("modifierAt"),
+                    isRideRequestActive = doc.getBoolean("isRideRequestActive", true),
+                    isRideCompleted = doc.getBoolean("isRideCompleted", false),
+                    pathPolyline = doc.getString("pathPolyline")
+                )
+            )
+        } else {
+            emptyList()
+        }
+    }
+
     suspend fun findNearbyRiders(requestedSource: Pair<Double, Double>,
                          requestedTarget: Pair<Double, Double>,
                          riders: List<PublishRideRequestDto>, apiKey: String): List<PublishRideRequestDto> = coroutineScope{

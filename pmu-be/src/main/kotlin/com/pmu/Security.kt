@@ -84,7 +84,10 @@ fun Application.configureSecurity() {
                 call.respond(status = HttpStatusCode.OK, message =rideService.findRides(rideRequest))
             }
         }
-        post("/ride/search") {}
+        get("/ride/detail/{rideId}") {
+            val rideId = call.parameters["rideId"] ?: throw IllegalArgumentException("Ride id is required")
+            call.respond(status = HttpStatusCode.OK, message =rideService.getRideDetail(rideId))
+        }
 
         post("/ride/update") {}
         post("/ride/delete") {}
